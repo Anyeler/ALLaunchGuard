@@ -37,7 +37,7 @@ class RepairTests(unittest.TestCase):
     @patch("generate.subprocess.check_output", side_effect=subprocess.TimeoutExpired("llama", 300))
     def test_timeout(self, call):
         with self.assertRaises(subprocess.TimeoutExpired):
-            generate.infer(self.root, "bug", "code")
+            generate.infer(self.root, "bug", "return a - b")
         self.assertEqual(call.call_args.kwargs["timeout"], 300)
 
     @patch("draft.api")
