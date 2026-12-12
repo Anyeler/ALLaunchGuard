@@ -53,3 +53,14 @@ README SHALL 重写以反映 2.0 行为：打点法判定语义、didFinishLaunc
 #### Scenario: README 与实现一致
 - **WHEN** 阅读 README 的接入示例代码
 - **THEN** 与当前公共 API 完全一致（start() 返回值、fixActions、独立 UIWindow 接管等），无已废弃字段的用法残留
+
+### Requirement: 示例多窗口适配
+两个示例 SHALL 支持横竖屏、多场景和自适应尺寸，按接管标志分流，使用系统按钮样式。MPLaunch 示例仅保存在本地。
+
+#### Scenario: 正常启动多个窗口
+- **WHEN** 同一进程打开两个场景
+- **THEN** 每个场景独立持有正常窗口，连续崩溃模拟每个进程最多调度一次
+
+#### Scenario: 修复后连接
+- **WHEN** 接管后完成修复并在同一进程再次连接
+- **THEN** 跳过首页及正常启动编排

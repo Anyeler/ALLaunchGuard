@@ -9,7 +9,7 @@ import ALLaunchGuard
 final class ClearDemoDataAction: ALLaunchGuardFixAction {
 
     let title: String = "清除示例数据"
-    let iconSystemName: String? = "folder.badge.trash"
+    let iconSystemName: String? = "folder"
 
     func perform(completion: @escaping (Bool) -> Void) {
         // 耗时 IO 建议在后台队列执行；completion 可在任意线程回调，

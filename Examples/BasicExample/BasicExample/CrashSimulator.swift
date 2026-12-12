@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import ALLaunchGuard
 
 /// 连续启动闪退模拟器（仅 DEBUG，spec: example-apps MODIFIED / design D3）：
 /// 配合首页开关演示"连续闪退 → 安全模式接管"完整链路。
@@ -22,6 +23,7 @@ final class BasicExampleCrashSimulator {
     /// 单例：首页与 AppDelegate 共享同一份持久化状态
     static let shared = BasicExampleCrashSimulator()
 
+    private var checkedThisLaunch = false
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -63,6 +65,8 @@ final class BasicExampleCrashSimulator {
     /// 递减必须先行持久化——fatalError 无 unwind，进程即刻终止。
     /// 1 秒延迟保证崩溃发生在 5 秒存活窗口内（计数保留）且首页 UI 可见。
     func scheduleAutoCrashIfEnabled() {
+        guard !checkedThisLaunch else { return }
+        checkedThisLaunch = true
         let remaining = remainingAutoCrashes
         guard remaining > 0 else { return }
 
@@ -70,6 +74,7 @@ final class BasicExampleCrashSimulator {
         defaults.set(next, forKey: Self.remainingKey)
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            guard !ALLaunchGuard.shared.isSafeModeWindowActive else { return }
             fatalError("💥 Simulated auto launch crash (remaining \(next) after this; BasicExample DEBUG demo)")
         }
     }

@@ -33,6 +33,18 @@ public final class ALLaunchGuard {
         get { withStateLock { _isInSafeMode } }
     }
 
+    /// 已请求内置窗口接管，包括等待 Scene 和修复成功后等待重启的阶段。
+    /// 宿主在每次场景连接时读取此值，决定是否跳过正常首页。
+    public var isSafeModeWindowActive: Bool {
+        withStateLock { windowTakeoverRequested }
+    }
+
+    private var windowTakeoverRequested = false
+
+    internal func requestWindowTakeover() {
+        withStateLock { windowTakeoverRequested = true }
+    }
+
     /// Number of consecutive crash-on-launch events before safe mode activates.
     /// Defaults to `3`. 存取经 `stateLock` 串行化。
     public var crashThreshold: Int {
@@ -175,12 +187,7 @@ public final class ALLaunchGuard {
     private var _safeModeLaunchTasks: [() -> Void] = []
 
     #if canImport(UIKit)
-    /// 安全模式窗口协调器（单实例，tasks 2.1/2.2）。
-    ///
-    /// 持有方式取舍：由 ALLaunchGuard 持有单实例而非协调器自带 `static shared`——
-    /// 窗口语义与 guard 单例生命周期天然一一对应（进程内至多一个安全模式窗口）；
-    /// 同时测试注入的独立 guard 实例各自持有协调器，互不共享 UIKit 全局状态，
-    /// 避免跨用例残留（install 本身也幂等，双层保险）。
+    /// 每个实例一个协调器，管理所有已连接的应用场景。
     private let safeModeWindowCoordinator = ALLaunchGuardSafeModeWindowCoordinator()
     #endif
 
@@ -230,7 +237,7 @@ public final class ALLaunchGuard {
     /// 4. 未触发 → 启动存活计时，到期后自动清零计数。
     ///
     /// Call this as early as possible in `application(_:didFinishLaunchingWithOptions:)`.
-    /// After this call, check `isInSafeMode` to decide whether to show a reduced UI.
+    /// 每个应用场景连接时使用 `isSafeModeWindowActive` 判断是否跳过正常界面。
     ///
     /// - Precondition: 必须在主线程调用。`didFinishLaunching` 首行调用
     ///   天然满足；Debug 构建违反将以断言暴露误用（`assert`），
@@ -587,20 +594,16 @@ public extension ALLaunchGuard {
     /// 供宿主在 `didFinishLaunching` 中 `start()` 返回 true 后、return 前
     /// 手动调用（宿主跳过全部启动任务的分流范式）；与自动展示共用同一
     /// 协调器且幂等——
-    /// 重复调用不会创建多个窗口。任意线程调用均安全：已在主线程时同步
+    /// 重复调用不会为同一场景创建多个窗口。任意线程调用均安全：已在主线程时同步
     /// 执行（design D1——didFinishLaunching 首行调用时，willConnect 观察
     /// 者先于通知发出注册，修复 main.async 派发错过通知的时序缺陷），
     /// 非主线程派发主队列。窗口在安全模式激活期间不会自动关闭，等待
     /// 用户修复并手动重启。
     func activateSafeModeWindow() {
+        requestWindowTakeover()
         let installWindow: () -> Void = { [weak self] in
             guard let self = self else { return }
-            self.safeModeWindowCoordinator.install(
-                rootViewController: ALLaunchGuardSafeModeViewController(
-                    launchGuard: self,
-                    config: self.uiConfig
-                )
-            )
+            self.safeModeWindowCoordinator.install(launchGuard: self)
         }
         if Thread.isMainThread {
             installWindow()

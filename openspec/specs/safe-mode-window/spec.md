@@ -17,23 +17,27 @@
 - **THEN** 安全模式窗口因更高 windowLevel 覆盖宿主界面之上
 
 ### Requirement: Scene 绑定与延迟挂载
-窗口创建 SHALL 优先绑定当前 foregroundActive 的 UIWindowScene（UIWindow(windowScene:)）；无 foregroundActive scene 时 SHALL 接受任意 UIWindowScene（含 foregroundInactive/unattached——scene 激活后窗口自然可见）。启动早期 scene 尚未连接时 SHALL 在 install 调用时同步（不延迟派发）注册 scene 连接通知监听（UIScene.willConnectNotification）；应用未配置 scene manifest（经典 AppDelegate 生命周期）时 SHALL 跳过等待立即以全屏 frame 创建窗口；配置了 scene manifest 但 scene 在超时期内未连接时 SHALL 以全屏 frame 创建降级窗口作为临时兜底，且 SHALL 保留 scene 连接监听——后续 scene 连接时 SHALL 废弃未挂 scene 的降级窗口并以 UIWindow(windowScene:) 重新挂载。**scene 连接监听 SHALL 在协调器存续期间持续保持**（不因正式挂载成功而移除，仅协调器释放时清理）：当系统断连已挂载的 scene（window 层级被系统释放）后 scene 再次连接时，SHALL 以新 scene 重建窗口并迁移安全模式页，保证安全模式界面自愈。挂载逻辑 SHALL 幂等（重复调用、重复连接通知不产生多个窗口）。
+自动和显式接管 SHALL 仅为每个应用 UIWindowScene 创建一个独立窗口。主线程同步监听连接和断开，处理已经连接的应用场景，不使用屏幕尺寸降级或超时。
 
 #### Scenario: SceneDelegate 生命周期早期触发
-- **WHEN** didFinishLaunching 阶段安全模式激活（install 先于 willConnect 通知执行），随后 scene 连接（连接时为 foregroundInactive）
-- **THEN** 窗口立即或在该 scene 连接后挂载并随 scene 激活可见，无重复窗口，无黑屏超时等待
+- **WHEN** 在首个场景连接前请求接管，任意长等待后收到连接通知
+- **THEN** 等待期间没有无场景窗口，连接后立即挂载，重复请求或通知保持幂等
 
 #### Scenario: scene manifest 存在但 scene 延迟连接
-- **WHEN** scene 宿主中 scene 连接晚于超时期，降级 frame 窗口已创建（不可见），随后 scene 连接
-- **THEN** 降级窗口被废弃，安全模式页以 UIWindow(windowScene:) 重新挂载并可见，无重复窗口
-
-#### Scenario: 已挂载 scene 被系统断连后重连
-- **WHEN** 安全模式窗口已正式挂载，用户切到后台较久导致 scene 被系统断连（window 层级释放），随后 scene 重连（willConnect 再次发出）
-- **THEN** 协调器以新 scene 重建窗口并迁移安全模式页（监听因持续保持而收到通知），界面自愈，不产生重复窗口
+- **WHEN** 场景在五秒后才连接
+- **THEN** 持续等待，连接时只创建绑定场景的窗口
 
 #### Scenario: 经典 AppDelegate 生命周期
-- **WHEN** 应用未配置 scene manifest（经典 UIApplicationDelegate），安全模式激活
-- **THEN** 窗口以屏幕 bounds 立即创建并显示，无秒级黑屏等待
+- **WHEN** 只有传统 AppDelegate 且始终没有应用场景
+- **THEN** 接管请求保持等待，宿主须迁移到 UIScene 才能使用内置窗口
+
+#### Scenario: 多个应用窗口
+- **WHEN** 两个应用场景和外接屏幕场景已连接
+- **THEN** 仅两个应用场景各显示一个安全页
+
+#### Scenario: 已挂载 scene 被系统断连后重连
+- **WHEN** 某场景断开并重新连接
+- **THEN** 释放断开窗口，重连时根据共享进度重建该页，其他窗口继续显示
 
 ### Requirement: 展示样式配置
 安全模式激活且自动展示开启时，系统 SHALL 始终以独立 UIWindow 接管安全模式界面。配置对象不得提供在宿主 root 上 present 的展示样式，库不得保留该展示路径。
@@ -63,3 +67,14 @@
 #### Scenario: iOS 15 deployment target 编译
 - **WHEN** 以 iOS 15 deployment target 编译 UIKit 分支
 - **THEN** 编译通过，且不存在用于 iOS 14 的运行时 API 可用性分支
+
+### Requirement: 进程窗口接管标志
+只读 isSafeModeWindowActive SHALL 从首次请求接管起保持为真直至进程结束。
+
+#### Scenario: 修复完成后新建窗口
+- **WHEN** 修复成功使 isInSafeMode 复位后连接新场景
+- **THEN** 接管仍有效且新窗口显示修复结果
+
+#### Scenario: 宿主自管界面
+- **WHEN** 关闭自动展示且未手动接管
+- **THEN** 标志为假

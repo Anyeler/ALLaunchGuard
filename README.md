@@ -23,7 +23,12 @@ ALLaunchGuard 是一个 iOS 启动安全模式库：通过**打点法**（预支
 | 平台 | 最低版本 |
 |------|----------|
 | iOS  | 15.0     |
-| Swift | 5.0     |
+| Xcode | 27.2（iOS 27.2 SDK） |
+| Swift 语言模式 | 5 |
+
+内置安全页要求使用 UIScene 生命周期。升级时在 Info.plist 的 UIApplicationSceneManifest 中配置 SceneDelegate，或使用 SwiftUI WindowGroup。支持多窗口时，在场景清单中启用 `UIApplicationSupportsMultipleScenes`。旧版仅由 AppDelegate 创建窗口的宿主须先迁移。库会等待应用场景连接，排除外接显示器。
+
+每个应用场景拥有独立修复页，共享首次加载的操作快照和执行结果。任一窗口正在修复时，所有窗口暂停其他修复与重启。场景断开后释放对应窗口，重连后恢复进度。iOS 26 起主要按钮使用 Liquid Glass，iOS 27.1 起根据有效折痕和遮挡区域重新布局。
 
 ---
 
@@ -53,16 +58,14 @@ pod 'ALLaunchGuard', '~> 2.1'
 
 ## Quick Start：门控范式
 
-核心接入范式只有三步，全部发生在 `application(_:didFinishLaunchingWithOptions:)`
-**首行**（安全模式分支必须先于一切启动任务）：
+在 AppDelegate 启动时先注册动作并调用 `start()`，在每个 SceneDelegate 连接时检查接管状态。以下示例使用默认的自动展示。
 
 ```swift
+import UIKit
 import ALLaunchGuard
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
-
-    var window: UIWindow?
 
     func application(
         _ application: UIApplication,
@@ -83,12 +86,26 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             return true
         }
 
-        // 3. 正常启动：构建 window 与首页（安全模式下不会执行到这里）
-        let window = UIWindow(frame: UIScreen.main.bounds)
+        // 在此执行正常启动任务
+        return true
+    }
+}
+
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession,
+               options connectionOptions: UIScene.ConnectionOptions) {
+        guard !ALLaunchGuard.shared.isSafeModeWindowActive,
+              let scene = scene as? UIWindowScene else { return }
+        let window = UIWindow(windowScene: scene)
         window.rootViewController = HomeViewController()
         window.makeKeyAndVisible()
         self.window = window
-        return true
+    }
+
+    func sceneDidDisconnect(_ scene: UIScene) {
+        window = nil
     }
 }
 ```
@@ -218,6 +235,7 @@ iOS 15/16 存在预热执行 bug：系统预热启动偶发会执行到 `didFini
 | `survivalTimeout` | `TimeInterval` | `5` | 存活确认时长（秒），存活满该时长自动清零计数 |
 | `fixActions` | `[ALLaunchGuardFixAction]` | `[]` | 安全模式菜单数据源，注册顺序即展示顺序 |
 | `delegate` | `ALLaunchGuardDelegate?` | `nil` | 生命周期回调（进入 / 退出 / 修复完成） |
+| `isSafeModeWindowActive` | `Bool` | `false` | 已请求窗口接管，等待场景期间和修复成功后仍为 true，进程重启后重新判定（只读） |
 | `isInSafeMode` | `Bool` | `false` | 当前是否处于安全模式（只读） |
 | `shouldEnterSafeMode` | `Bool` | — | 极早期无副作用查询（start() 前可用） |
 
@@ -237,7 +255,7 @@ iOS 15/16 存在预热执行 bug：系统预热启动偶发会执行到 `didFini
 
 ```
 检测到应用连续启动异常，已进入安全模式。
-请在下方选择修复项进行修复，完成后重启应用。
+请选择修复项，完成后重启应用。
 ```
 
 配置示例：
@@ -268,7 +286,7 @@ ALLaunchGuard.shared.start()
 - 修复流程本身不会自动关闭页面或自动调用 exit——重启决策始终交给用户。
 
 `autoPresent = false` 时，安全模式激活后不展示任何界面，宿主可自行调用
-`activateSafeModeWindow()` 接管窗口。
+`activateSafeModeWindow()` 接管窗口。自管页面的宿主可读取 `isInSafeMode` 判断故障状态。内置接管标志是 Swift 只读属性，Objective-C 宿主可通过自己的 Swift 桥接层读取。
 
 ---
 
@@ -291,7 +309,7 @@ public protocol ALLaunchGuardFixAction: AnyObject {
 ```swift
 final class ClearDemoDataAction: ALLaunchGuardFixAction {
     let title = "清除示例数据"
-    let iconSystemName = "folder.badge.trash"
+    let iconSystemName = "folder"
 
     func perform(completion: @escaping (Bool) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
@@ -430,6 +448,7 @@ if launchGuard.start() { return true }
 SceneDelegate 两个编排入口处短路：
 
 ```swift
+import UIKit
 import ALLaunchGuard
 import MPLaunch
 
@@ -458,6 +477,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 }
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    // 正常路径由模块把 window 交给对应场景的委托持有。
+    var window: UIWindow?
 
     func scene(
         _ scene: UIScene,
@@ -465,7 +486,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         options connectionOptions: UIScene.ConnectionOptions
     ) {
         // 门控：安全模式下跳过 scene 级编排（root VC 构建等）
-        if ALLaunchGuard.shared.isInSafeMode {
+        if ALLaunchGuard.shared.isSafeModeWindowActive {
             return
         }
         try? LaunchSession.shared.onceUponAScene(scene, willConnectTo: session, options: connectionOptions)
@@ -530,7 +551,7 @@ SwiftUI 生命周期（`@main struct App`）下没有 `didFinishLaunching` 首�
 - `App.init` 在**主线程**执行，且**先于** `didFinishLaunching` 与首个
   `body` 求值——在 `init` 中注册 fixActions 并调用 `start()`，时序上
   天然满足"早于一切启动任务"的要求；
-- `start()` 返回 `true`（或 `isInSafeMode`）时，`body` 中**不构建任何
+- 默认自动展示时，`isSafeModeWindowActive` 为真时，`body` 中**不构建任何
   正常界面**（菜单式修复页已由库以独立 UIWindow 接管，无需宿主提供
   window / rootVC）；需要极早期分流（如跳过第三方 SDK 初始化）时可用
   `shouldEnterSafeMode`（无副作用查询，`start()` 前后均可调用）。
@@ -561,7 +582,7 @@ struct MyApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if ALLaunchGuard.shared.isInSafeMode {
+            if ALLaunchGuard.shared.isSafeModeWindowActive {
                 // 安全模式：修复页由库以独立 UIWindow 接管，
                 // 这里只给空占位（不构建正常界面）
                 EmptyView()
@@ -574,7 +595,7 @@ struct MyApp: App {
 ```
 
 注意：桥接的 `AppDelegate.didFinishLaunching` 仍会被调用（时序在
-`App.init` 之后），若其中有启动任务，同样需要 `isInSafeMode` 门控短路。
+`App.init` 之后），若其中有启动任务，自动接管时同样需要 `isSafeModeWindowActive` 门控短路。
 
 ---
 
@@ -582,7 +603,7 @@ struct MyApp: App {
 
 （harden-thread-safety 起：核心状态经内部 `stateLock` 串行化保护）
 
-- **读路径任意线程安全**：`shouldEnterSafeMode` / `isInSafeMode` 可在
+- **读路径任意线程安全**：`shouldEnterSafeMode` / `isInSafeMode` / `isSafeModeWindowActive` 可在
   任意线程读取，并发写下不读到撕裂或中间状态；`crashThreshold` /
   `survivalTimeout` / `fixActions` / `safeModeLaunchTasks` / `uiConfig` /
   `delegate` 的存取同样串行化保护；
@@ -609,14 +630,14 @@ struct MyApp: App {
 
 `Examples/BasicExample/`：通用门控范式演示。
 
-- SceneDelegate 生命周期（iOS 26 适配），本地 SPM 包引用仓库根 `../../`；
+- SceneDelegate 生命周期（横竖屏、多窗口与折痕避让），本地 SPM 包引用仓库根 `../../`；
   安全模式门控仍在 `didFinishLaunching` 首行（`start()`），scene 连接后由
-  `SceneDelegate` 以 `isInSafeMode` 短路（不构建 window/首页），安全模式
+  `SceneDelegate` 以 `isSafeModeWindowActive` 短路（不构建 window/首页），安全模式
   独立窗口由库经 willConnect 观察者挂载接管；
 - 首页展示“本次启动已执行的启动任务”清单（安全模式下不会构建）；
-- “模拟启动闪退”按钮（DEBUG `fatalError`，连续 3 次重启后触发安全模式）；
-- “模拟连续启动闪退”开关（DEBUG）：开启后每次启动约 1 秒自动崩溃并递减剩余
-  次数，连续自动崩溃达到闪退阈值后，下次启动由安全模式菜单页接管，修复完成
+- “模拟启动闪退”按钮（DEBUG `fatalError`，默认连续两次启动闪退后，第三次启动进入安全模式）；
+- “模拟连续启动闪退”开关（DEBUG）：开启后每次正常冷启动仅调度一次自动闪退，
+  默认前两次约 1 秒后闪退，第三次启动由安全模式菜单页接管，修复完成
   可经“重启应用”按钮一键重启——无需逐次手动点击，一键演示完整闭环。冒烟
   也可免 UI 直注入：
   `xcrun simctl spawn <udid> defaults write <bundleid> BasicExample.autoCrashRemaining -int 3`；
