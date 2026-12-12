@@ -34,6 +34,8 @@ ALLaunchGuard 是一个 iOS 启动安全模式库：通过**打点法**（预支
 
 ## 安装
 
+以下以 2.1.0 为例，请先在 [Releases](https://github.com/Anyeler/ALLaunchGuard/releases) 确认对应标签已发布。维护者参见[检查、发布与机器人使用说明](ci/README.md)。
+
 ### Swift Package Manager
 
 在 `Package.swift` 中添加：
@@ -49,7 +51,7 @@ dependencies: [
 ### CocoaPods
 
 ```ruby
-pod 'ALLaunchGuard', '~> 2.1'
+pod 'ALLaunchGuard', :git => 'https://github.com/Anyeler/ALLaunchGuard.git', :tag => '2.1.0'
 ```
 
 然后执行 `pod install`。

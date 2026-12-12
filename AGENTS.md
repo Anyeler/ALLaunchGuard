@@ -18,7 +18,7 @@ swift build          # 构建库 target
 swift test           # 运行全部单元测试（基于 xctest，可在 macOS/Linux 执行）
 ```
 
-- 无 Example App / xcodeproj；涉及 UI 行为验证时优先编写可在 `swift test` 下运行的单元测试（利用存储协议注入内存实现）。
+- 公开示例为 Examples/BasicExample；私有示例不得入库或作为 CI 依赖。涉及 UI 行为验证时优先编写可在 `swift test` 下运行的单元测试（利用存储协议注入内存实现）。
 - 发布流程涉及 podspec 版本与 Git tag，未经用户明确要求不要执行 `pod trunk push` / `git tag` / push。
 
 ## 研发流程（重要）
@@ -59,3 +59,9 @@ swift test           # 运行全部单元测试（基于 xctest，可在 macOS/L
 - 公共 API 变化保持向后兼容或走 OpenSpec 变更明确说明破坏性。
 - 注释与文档使用中文，代码标识符使用英文；提交信息遵循 Conventional Commits。
 - 测试中使用内存版 `ALLaunchGuardStorage` 注入，不依赖 UserDefaults 真实持久化。
+
+## Review guidelines
+
+- 用中文说明可复现的问题、触发条件和测试建议，优先检查崩溃循环、Scene 生命周期、并发修复、持久化、iOS 15 可用性和公开 API 回归。
+- 自动化变更重点检查事件来源、最小权限、未受信任代码与令牌的隔离、版本标签和私有文件排除。不得把跳过、排队或尚未运行的检查描述为已通过。
+- AI 草稿只是修复建议，不是实施授权。合入前须由维护者核对复现、补齐 OpenSpec 流程并复验；禁止自动批准、合并或发布。

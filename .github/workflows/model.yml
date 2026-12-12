@@ -1,0 +1,22 @@
+name: Model smoke test
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'ci/model.sh'
+      - 'ci/generate.py'
+      - 'ci/fixture.sh'
+      - 'ci/patch.py'
+      - '.github/workflows/model.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: bash ci/fixture.sh
