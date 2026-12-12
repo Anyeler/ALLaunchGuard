@@ -4,7 +4,7 @@ import ALLaunchGuard
 /// 首页：展示"本次启动已执行的启动任务"清单与调试入口。
 ///
 /// 注意：本 VC 仅在正常启动路径下被构建——
-/// 安全模式启动时 SceneDelegate 以 isInSafeMode 门控短路（不构建
+/// 安全模式启动时 SceneDelegate 以 isSafeModeWindowActive 门控短路（不构建
 /// window/rootVC），本页不会出现。
 ///
 /// DEBUG 限定入口（spec: example-apps MODIFIED）：
@@ -41,139 +41,73 @@ final class HomeViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = "ALLaunchGuard · BasicExample"
+        title = "启动任务"
         view.backgroundColor = .systemBackground
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: cellID)
-        tableView.rowHeight = 60
-
-        navigationItem.rightBarButtonItems = [
-            UIBarButtonItem(
-                title: "直接进入安全模式",
-                style: .plain,
-                target: self,
-                action: #selector(enterSafeModeTapped)
-            ),
-        ]
-
-        let crashButton = UIButton(type: .system)
-        crashButton.setTitle("模拟启动闪退（连续触发后进入安全模式）", for: .normal)
-        crashButton.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
-        crashButton.setTitleColor(.white, for: .normal)
-        crashButton.backgroundColor = .systemRed
-        crashButton.layer.cornerRadius = 12
-        crashButton.translatesAutoresizingMaskIntoConstraints = false
+        tableView.rowHeight = UITableView.automaticDimension
+        tableView.estimatedRowHeight = 60
         #if DEBUG
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            title: "进入安全模式", style: .plain, target: self, action: #selector(enterSafeModeTapped))
+        var style: UIButton.Configuration
+        if #available(iOS 26.0, *) {
+            style = .prominentGlass()
+        } else {
+            style = .filled()
+        }
+        style.title = "模拟启动闪退"
+        style.titleLineBreakMode = .byWordWrapping
+        style.buttonSize = .large
+        let crashButton = UIButton(configuration: style)
+        crashButton.tintColor = .systemRed
         crashButton.addTarget(self, action: #selector(simulateCrashTapped), for: .touchUpInside)
-        #else
-        crashButton.isEnabled = false
+        tableView.tableFooterView = panel([crashButton])
         #endif
 
-        let footer = UIView(frame: CGRect(x: 0, y: 0, width: 0, height: 120))
-        footer.addSubview(crashButton)
-        NSLayoutConstraint.activate([
-            crashButton.leadingAnchor.constraint(equalTo: footer.leadingAnchor, constant: 24),
-            crashButton.trailingAnchor.constraint(equalTo: footer.trailingAnchor, constant: -24),
-            crashButton.centerYAnchor.constraint(equalTo: footer.centerYAnchor),
-            crashButton.heightAnchor.constraint(equalToConstant: 52),
-        ])
-        tableView.tableFooterView = footer
-
-        // 一次性横幅：安全模式最小任务执行过的可见证据（spec: example-apps
-        // MODIFIED）——修复重启回正常路径后展示一次，读后立即清零。
-        let showSafeModeTaskBanner = UserDefaults.standard.bool(forKey: Self.safeModeTaskRanKey)
-        if showSafeModeTaskBanner {
+        var header: [UIView] = []
+        if UserDefaults.standard.bool(forKey: Self.safeModeTaskRanKey) {
+            header.append(label("上次安全模式启动：最小任务已执行（示例）", style: .headline))
             UserDefaults.standard.set(false, forKey: Self.safeModeTaskRanKey)
         }
-
         #if DEBUG
-        setupAutoCrashDemoHeader(showSafeModeTaskBanner: showSafeModeTaskBanner)
-        #else
-        if showSafeModeTaskBanner {
-            tableView.tableHeaderView = makeHeaderContainer(withBannerOnly: true)
-        }
+        let title = label("模拟连续启动闪退", style: .headline)
+        autoCrashSwitch.accessibilityLabel = title.text
+        autoCrashSwitch.addTarget(self, action: #selector(toggleCrash), for: .valueChanged)
+        let row = UIStackView(arrangedSubviews: [title, autoCrashSwitch])
+        row.spacing = 12
+        row.alignment = .center
+        header.append(row)
+        let detail = label("开启后重启 App，前两次启动将自动闪退，第三次进入安全模式并关闭演示。", style: .subheadline)
+        detail.textColor = .secondaryLabel
+        header.append(detail)
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshSwitch),
+                                               name: UserDefaults.didChangeNotification, object: nil)
+        refreshSwitch()
         #endif
-    }
-
-    #if DEBUG
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        // 开关状态绑定剩余次数：进入安全模式时 AppDelegate 已将演示清零
-        //（修复重启后 remaining == 0），回到首页时开关自动回弹为关闭
-        //（spec: example-apps MODIFIED）
-        autoCrashSwitch.setOn(BasicExampleCrashSimulator.shared.isArmed, animated: false)
-    }
-    #endif
-
-    // MARK: - 连续闪退演示开关（DEBUG 限定，spec: example-apps MODIFIED）
-
-    /// 首页顶部开关区：标题 + 说明文案 + UISwitch（状态绑定 remaining > 0；
-    /// 开启调 arm() 置 3，关闭调 disarm() 清零）。当 showSafeModeTaskBanner
-    /// 为 true 时，顶部叠加安全模式最小任务一次性横幅。
-    #if DEBUG
-    private func setupAutoCrashDemoHeader(showSafeModeTaskBanner: Bool) {
-        let bannerHeight: CGFloat = showSafeModeTaskBanner ? 72 : 0
-        let header = UIView(frame: CGRect(x: 0, y: 0, width: 0, height: 132 + bannerHeight))
-        header.backgroundColor = .secondarySystemBackground
-
-        var topAnchor = header.topAnchor
-        if showSafeModeTaskBanner {
-            let banner = makeSafeModeTaskBannerLabel()
-            header.addSubview(banner)
-            NSLayoutConstraint.activate([
-                banner.topAnchor.constraint(equalTo: header.topAnchor, constant: 12),
-                banner.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 24),
-                banner.trailingAnchor.constraint(
-                    equalTo: header.trailingAnchor, constant: -24),
-                banner.heightAnchor.constraint(greaterThanOrEqualToConstant: 40),
-            ])
-            topAnchor = banner.bottomAnchor
+        if !header.isEmpty {
+            tableView.tableHeaderView = panel(header)
+            tableView.tableHeaderView?.backgroundColor = .secondarySystemBackground
         }
-
-        let titleLabel = UILabel()
-        titleLabel.text = "模拟连续启动闪退"
-        titleLabel.font = .systemFont(ofSize: 17, weight: .semibold)
-        titleLabel.textColor = .label
-        titleLabel.translatesAutoresizingMaskIntoConstraints = false
-
-        let detailLabel = UILabel()
-        detailLabel.text = "开启后重启 App：接下来几次启动将在存活窗口内自动崩溃；达到闪退阈值（默认 3）后，下次启动进入安全模式并自动结束演示，可完整体验修复与一键重启。"
-        detailLabel.font = .systemFont(ofSize: 13, weight: .regular)
-        detailLabel.textColor = .secondaryLabel
-        detailLabel.numberOfLines = 0
-        detailLabel.translatesAutoresizingMaskIntoConstraints = false
-
-        autoCrashSwitch.addTarget(
-            self, action: #selector(autoCrashSwitchChanged(_:)), for: .valueChanged)
-        autoCrashSwitch.translatesAutoresizingMaskIntoConstraints = false
-
-        header.addSubview(titleLabel)
-        header.addSubview(detailLabel)
-        header.addSubview(autoCrashSwitch)
-
-        NSLayoutConstraint.activate([
-            titleLabel.topAnchor.constraint(equalTo: topAnchor, constant: 16),
-            titleLabel.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 24),
-            titleLabel.trailingAnchor.constraint(
-                equalTo: autoCrashSwitch.leadingAnchor, constant: -12),
-
-            autoCrashSwitch.centerYAnchor.constraint(equalTo: titleLabel.centerYAnchor),
-            autoCrashSwitch.trailingAnchor.constraint(
-                equalTo: header.trailingAnchor, constant: -24),
-
-            detailLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 8),
-            detailLabel.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 24),
-            detailLabel.trailingAnchor.constraint(
-                equalTo: header.trailingAnchor, constant: -24),
-            detailLabel.bottomAnchor.constraint(
-                lessThanOrEqualTo: header.bottomAnchor, constant: -12),
-        ])
-
-        tableView.tableHeaderView = header
     }
 
-    /// 开关切换：开启置剩余 3 次；关闭清零
-    @objc private func autoCrashSwitchChanged(_ sender: UISwitch) {
-        if sender.isOn {
+    private func label(_ text: String, style: UIFont.TextStyle) -> UILabel {
+        let label = UILabel()
+        label.text = text
+        label.font = .preferredFont(forTextStyle: style)
+        label.adjustsFontForContentSizeCategory = true
+        label.numberOfLines = 0
+        return label
+    }
+
+    #if DEBUG
+    @objc private func refreshSwitch() {
+        DispatchQueue.main.async { [weak self] in
+            self?.autoCrashSwitch.isOn = BasicExampleCrashSimulator.shared.isArmed
+        }
+    }
+
+    @objc private func toggleCrash() {
+        if autoCrashSwitch.isOn {
             BasicExampleCrashSimulator.shared.arm()
         } else {
             BasicExampleCrashSimulator.shared.disarm()
@@ -181,64 +115,43 @@ final class HomeViewController: UITableViewController {
     }
     #endif
 
-    // MARK: - 安全模式最小任务一次性横幅（spec: example-apps MODIFIED）
-
-    /// 横幅样式：绿色底 + 白字居中，与首页列表勾号色调一致
-    private func makeSafeModeTaskBannerLabel() -> UILabel {
-        let label = UILabel()
-        label.text = "上次安全模式启动：最小任务已执行（示例）"
-        label.font = .systemFont(ofSize: 14, weight: .medium)
-        label.textColor = .white
-        label.textAlignment = .center
-        label.numberOfLines = 0
-        label.backgroundColor = .systemGreen
-        label.layer.cornerRadius = 10
-        label.layer.masksToBounds = true
-        label.translatesAutoresizingMaskIntoConstraints = false
-        return label
+    private func panel(_ views: [UIView]) -> UIStackView {
+        let stack = UIStackView(arrangedSubviews: views)
+        stack.axis = .vertical
+        stack.spacing = 10
+        stack.isLayoutMarginsRelativeArrangement = true
+        stack.layoutMargins = UIEdgeInsets(top: 16, left: 20, bottom: 16, right: 20)
+        return stack
     }
 
-    #if !DEBUG
-    /// Release 下无连续闪退演示开关区：横幅独立占据 tableHeaderView
-    private func makeHeaderContainer(withBannerOnly: Bool) -> UIView {
-        let container = UIView(frame: CGRect(x: 0, y: 0, width: 0, height: 64))
-        container.backgroundColor = .secondarySystemBackground
-        let banner = makeSafeModeTaskBannerLabel()
-        container.addSubview(banner)
-        NSLayoutConstraint.activate([
-            banner.topAnchor.constraint(equalTo: container.topAnchor, constant: 12),
-            banner.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 24),
-            banner.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -24),
-            banner.heightAnchor.constraint(greaterThanOrEqualToConstant: 40),
-        ])
-        return container
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // UITableView 用 frame 缓存页眉页脚，窗口宽度或字号改变时重新测量。
+        let width = tableView.bounds.width
+        guard width > 0 else { return }
+        for panel in [tableView.tableHeaderView, tableView.tableFooterView].compactMap({ $0 }) {
+            let height = ceil(panel.systemLayoutSizeFitting(
+                CGSize(width: width, height: 0),
+                withHorizontalFittingPriority: .required,
+                verticalFittingPriority: .fittingSizeLevel
+            ).height)
+            guard panel.frame.height != height else { continue }
+            panel.frame.size = CGSize(width: width, height: height)
+            if panel === tableView.tableHeaderView {
+                tableView.tableHeaderView = panel
+            } else {
+                tableView.tableFooterView = panel
+            }
+        }
     }
-    #endif
 
-    // MARK: - 调试动作
-
-    /// 模拟启动闪退：进程立即崩溃（DEBUG 限定）。
-    ///
-    /// 提示：需在启动后 5 秒内（survivalTimeout 默认值）点击，
-    /// 否则存活确认已自动清零计数，本次死亡不会累计。
-    #if DEBUG
-    @objc private func simulateCrashTapped() {
-        fatalError("💥 Simulated launch crash (BasicExample DEBUG button)")
-    }
-    #endif
-
-    /// 直接进入安全模式（DEBUG 限定）：跳过 3 次闪退链路，立即激活安全模式。
-    /// 激活后界面由安全模式窗口接管，需手动重启应用退出。
     #if DEBUG
     @objc private func enterSafeModeTapped() {
         ALLaunchGuard.shared.enterSafeModeForTesting()
-        let alert = UIAlertController(
-            title: "已进入安全模式",
-            message: "安全模式已激活并持久化。\n请退出应用后重新打开，即可看到安全模式启动效果。",
-            preferredStyle: .alert
-        )
-        alert.addAction(UIAlertAction(title: "知道了", style: .default))
-        present(alert, animated: true)
+    }
+
+    @objc private func simulateCrashTapped() {
+        fatalError("模拟启动闪退")
     }
     #endif
 
@@ -256,6 +169,8 @@ final class HomeViewController: UITableViewController {
         config.imageProperties.tintColor = .systemGreen
         config.text = task.title
         config.secondaryText = task.detail
+        config.textProperties.numberOfLines = 0
+        config.secondaryTextProperties.numberOfLines = 0
         cell.contentConfiguration = config
         cell.accessoryType = .checkmark
         return cell

@@ -44,7 +44,7 @@ public struct ALLaunchGuardConfig {
 
     public init(
         title: String = "应用启动异常",
-        message: String = "检测到应用连续启动异常，已进入安全模式。\n请在下方选择修复项进行修复，完成后重启应用。",
+        message: String = "检测到应用连续启动异常，已进入安全模式。\n请选择修复项，完成后重启应用。",
         restartHint: String = "修复完成后，请退出应用重新打开",
         restartButtonTitle: String = "重启应用",
         allowRestartExit: Bool = true,
