@@ -21,7 +21,8 @@ class RepairTests(unittest.TestCase):
         self.src.write_text("return a - b")
 
     def test_reject(self):
-        validate(self.root, self.plan)
+        valid = validate(self.root, self.plan)
+        self.assertEqual(valid, validate(self.root, dict(self.plan, test=" " + self.plan["test"])))
         for k, v in [("file", "../bad.swift"), ("file", ".github/workflows/ci.yml"),
                      ("file", "Tests/ALLaunchGuardTests/Example.swift"), ("new", "a - b"),
                      ("new", "exit(0)"), ("test", "XCTAssertEqual(1, 2); fatalError()"),

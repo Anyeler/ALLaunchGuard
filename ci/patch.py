@@ -15,6 +15,7 @@ def validate(root, plan):
             isinstance(v, str) and v.strip() and len(v.encode()) <= 1800 for v in plan.values()):
         raise ValueError("非法补丁结构或大小")
     file, old, new, test = (plan[k] for k in ("file", "old", "new", "test"))
+    test = test.strip()
     if not re.fullmatch(r"Sources/ALLaunchGuard/[A-Za-z][A-Za-z0-9_]*\.swift", file):
         raise ValueError("非法库路径")
     for path in (root / file, root / TEST):
