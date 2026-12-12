@@ -46,12 +46,28 @@ class GateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.auth()
 
+    def test_exact_branch(self):
+        self.event["issue"]["number"] = 1
+        self.responses["issues/1"] = self.responses["issues/2"]
+        branch = "codex/ai-fix-issue-1"
+        refs = [{"ref": f"refs/heads/{branch}2"}]
+        self.responses[f"git/matching-refs/heads/{branch}"] = refs
+        self.assertEqual(self.auth(), branch)
+        refs.append({"ref": f"refs/heads/{branch}"})
+        with self.assertRaisesRegex(ValueError, "已存在"):
+            self.auth()
+
     def test_ci(self):
         run = dict(event="push", path=".github/workflows/ci.yml", id=7, run_attempt=1,
                    conclusion="failure", head_sha="sha", head_branch="main",
                    head_repository=self.event["repository"], actor=self.user, triggering_actor=self.user)
         self.event["workflow_run"] = run
         self.assertEqual(self.auth("workflow_run"), "codex/ai-fix-ci-sha")
+        self.responses["git/matching-refs/heads/codex/ai-fix-ci-sha"] = [
+            {"ref": "refs/heads/codex/ai-fix-ci-sha"}]
+        with self.assertRaisesRegex(ValueError, "已存在"):
+            self.auth("workflow_run")
+        del self.responses["git/matching-refs/heads/codex/ai-fix-ci-sha"]
         for key, value in [("head_sha", "old"), ("event", "pull_request"), ("run_attempt", 2),
                            ("actor", dict(login="renovate[bot]"))]:
             self.event["workflow_run"] = dict(run, **{key: value})

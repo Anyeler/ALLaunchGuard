@@ -3,12 +3,15 @@ import os
 from pathlib import Path
 import sys
 
-from patch import TEST, load
+from patch import load, regression_path
 from requests_gate import api, gate, REPO
 
 
 def draft(branch, base, changes, run):
-    if Path(TEST).exists():
+    target = regression_path(run)
+    if target not in changes:
+        raise ValueError("回归测试与本次运行不匹配")
+    if Path(target).exists() or Path(target).is_symlink():
         raise ValueError("已有同名回归测试")
     parent = api(f"git/commits/{base}")
     title = "fix: AI " + branch.split("/")[-1]

@@ -14,9 +14,13 @@
 
 ## AI 修复
 
+分支按完整 Issue 编号或失败提交 SHA 去重，例如 #12 不会阻塞 #1。生成、验证和提交作业统一使用 GitHub 运行编号命名 `AIRegressionTests<编号>.swift` 及测试类，模型不能选择测试路径。命名冲突时停止，旧测试原样保留。每次验证只认可本次断言的失败和修复结果，然后再跑全套检查。
+
 在一个打开的普通 Issue 写清出错的库文件名、复现条件和预期结果。具有写权限的维护者添加 `ai-fix` 标签，或单独新评论 `/ai-fix` 或 `@github-actions[bot] fix`（文本指令，不是另一个账号）。最新 main 推送的 CI 失败也会尝试修复；不处理 PR 评论、fork 运行、机器人或无写权限触发者/重跑者。同一 Issue 或失败 SHA 只提一次草稿，已存在分支或关闭的 PR 也会拦截；再次尝试前请检查 Actions → AI repair 的失败步骤和已有分支。
 
-Linux 临时机校验并运行固定的 Qwen2.5-Coder-1.5B-Instruct Q4_K_M 与 llama.cpp，CPU 推理限 300 秒，不向推理服务传代码或使用付费 API。它适合单文件小错误。给出 Swift 文件名、行号和可直接运行的 `XCTAssertEqual(实际值, 预期值)` 可提高复现概率。不可复现、编译失败、超时、越界或验证失败不会提 PR。Model smoke test 用隔离 Swift 样例实测模型；本地 `bash ci/fixture.sh --validator-only` 只测验证器。
+Linux 临时机校验并运行固定的 Qwen2.5-Coder-1.5B-Instruct Q4_K_M 与 llama.cpp，CPU 推理限 300 秒，不向推理服务传代码或使用付费 API。它适合单文件小错误。给出 Swift 文件名、行号和可直接运行的 `XCTAssertEqual(实际值, 预期值)` 可提高复现概率。不可复现、编译失败、超时、越界或验证失败不会提 PR。
+
+本地运行 `bash ci/fixture.sh --validator-only`，用固定补丁在含旧测试的临时包里连续修复加法和乘法。两次都应先失败再通过，最后 3 项测试全部通过。GitHub 的 Model smoke test 用真实模型生成这两份补丁。
 
 只读生成 → 独立无密钥 Xcode 作业先红后绿并重跑完整 Apple 检查 → 独立写入作业复核权限、摘要、文件和 main，使用 Git 数据 API 创建分支及草稿，不执行生成代码。写入依赖仓库 Settings → Actions → General 的创建/批准 PR 组合开关，默认令牌仍只读，不调用批准、合并或发布接口。创建分支后提单失败时请人工检查该分支。机器人令牌不保证再次触发 CI，请核对草稿内的验证链接，人工复核并按 AGENTS.md 完成 OpenSpec，再转正式评审。
 

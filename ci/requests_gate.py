@@ -58,7 +58,8 @@ def authorize(event, kind, actor, rerunner, base):
                 or (kind == "issues" and "ai-fix" not in [x["name"] for x in live["labels"]])):
             raise ValueError("Issue 已关闭或标签已移除")
     branch = f"codex/ai-fix-{key}"
-    if (api(f"git/matching-refs/heads/{branch}")
+    refs = api(f"git/matching-refs/heads/{branch}")
+    if (any(item["ref"] == f"refs/heads/{branch}" for item in refs)
             or api(f"pulls?head=Anyeler:{branch}&state=all")):
         raise ValueError("已存在对应分支或 PR")
     return branch
