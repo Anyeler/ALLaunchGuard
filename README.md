@@ -26,6 +26,10 @@ ALLaunchGuard 是一个 iOS 启动安全模式库：通过**打点法**（预支
 | Xcode | 27.2（iOS 27.2 SDK） |
 | Swift 语言模式 | 5 |
 
+[Swift Package Index](https://swiftpackageindex.com/Anyeler/ALLaunchGuard) 构建结果：
+[![Swift 版本兼容性](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2FAnyeler%2FALLaunchGuard%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/Anyeler/ALLaunchGuard)
+[![平台兼容性](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2FAnyeler%2FALLaunchGuard%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/Anyeler/ALLaunchGuard)
+
 内置安全页要求使用 UIScene 生命周期。升级时在 Info.plist 的 UIApplicationSceneManifest 中配置 SceneDelegate，或使用 SwiftUI WindowGroup。支持多窗口时，在场景清单中启用 `UIApplicationSupportsMultipleScenes`。旧版仅由 AppDelegate 创建窗口的宿主须先迁移。库会等待应用场景连接，排除外接显示器。
 
 每个应用场景拥有独立修复页，共享首次加载的操作快照和执行结果。任一窗口正在修复时，所有窗口暂停其他修复与重启。场景断开后释放对应窗口，重连后恢复进度。iOS 26 起主要按钮使用 Liquid Glass，iOS 27.1 起根据有效折痕和遮挡区域重新布局。
