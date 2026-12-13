@@ -1,6 +1,9 @@
 # ALLaunchGuard
 
-[![Swift 5.0+](https://img.shields.io/badge/Swift-5.0%2B-orange)](https://swift.org)
+简体中文 · [English](README.en.md)
+
+[![Xcode 27.2+](https://img.shields.io/badge/Xcode-27.2%2B-147EFB)](https://developer.apple.com/xcode/)
+[![Swift 5 语言模式](https://img.shields.io/badge/Swift-5-orange)](https://swift.org)
 [![iOS 15.0+](https://img.shields.io/badge/iOS-15.0%2B-blue)](https://developer.apple.com/ios/)
 [![SPM compatible](https://img.shields.io/badge/SPM-compatible-brightgreen)](https://swift.org/package-manager/)
 [![CocoaPods compatible](https://img.shields.io/badge/CocoaPods-compatible-brightgreen)](https://cocoapods.org)
@@ -20,11 +23,13 @@ ALLaunchGuard 是一个 iOS 启动安全模式库：通过**打点法**（预支
 
 ## 环境要求
 
-| 平台 | 最低版本 |
-|------|----------|
-| iOS  | 15.0     |
-| Xcode | 27.2（iOS 27.2 SDK） |
+| 项目 | 要求 |
+| --- | --- |
+| iOS | 15.0+ |
+| Xcode | 27.2+ |
 | Swift 语言模式 | 5 |
+
+项目最低支持 Xcode 27.2。仓库 CI 固定使用 Xcode 27.2 和 iOS 27.2 模拟器 SDK 验证构建；应用仍可部署到 iOS 15.0 及以上版本。
 
 [Swift Package Index](https://swiftpackageindex.com/Anyeler/ALLaunchGuard) 构建结果：
 [![Swift 版本兼容性](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2FAnyeler%2FALLaunchGuard%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/Anyeler/ALLaunchGuard)
