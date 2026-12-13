@@ -25,6 +25,10 @@ class ReleaseTests(unittest.TestCase):
             archive, checksum = release.package("2.1.0", "HEAD", Path(tmp))
             with tarfile.open(archive) as tar:
                 paths = {Path(n).parts[1] for n in tar.getnames() if len(Path(n).parts) > 1}
+                # 独立于打包清单验证双语入口，避免清单漏项时测试仍通过。
+                for name, target in [("README.md", "README.en.md"), ("README.en.md", "README.md")]:
+                    with tar.extractfile(f"ALLaunchGuard-2.1.0/{name}") as readme:
+                        self.assertIn(f"]({target})", readme.read().decode("utf-8"))
             self.assertEqual(paths, {p.split("/")[0] for p in release.FILES})
             self.assertEqual(checksum.read_text().split()[0], hashlib.sha256(archive.read_bytes()).hexdigest())
 

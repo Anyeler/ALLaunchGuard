@@ -28,6 +28,10 @@
 - **WHEN** 维护者明确确认新的有效版本且全部检查通过
 - **THEN** 版本标签指向被验证的提交，GitHub Release 提供变更说明、库源码包和校验值；SwiftPM 和 CocoaPods 使用同一 Git 标签
 
+#### Scenario: 源码包离线切换语言
+- **WHEN** 用户解压预演或正式发布生成的 `ALLaunchGuard-<版本>.tar.gz`
+- **THEN** 版本根目录同时提供该提交的 `README.md` 与 `README.en.md`，两份文档的语言切换链接均可离线打开，且包内不含私有示例或本地工具目录
+
 ### Requirement: 自动修复与评审
 系统 SHALL 将符合条件的缺陷转换为可审查的修复建议，并对进入正式评审的 PR 提供 AI 代码评审；机器人不得自批或自动合并。
 
