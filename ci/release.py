@@ -11,7 +11,7 @@ from distribution import output, public
 
 REPO = "Anyeler/ALLaunchGuard"
 VERSION = r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
-FILES = ["Package.swift", "ALLaunchGuard.podspec", "README.md", "LICENSE",
+FILES = ["Package.swift", "ALLaunchGuard.podspec", "README.md", "README.en.md", "LICENSE",
          "Sources/ALLaunchGuard", "Tests/ALLaunchGuardTests"]
 
 
